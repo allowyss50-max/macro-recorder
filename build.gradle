@@ -1,0 +1,72 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.20.1'
+}
+
+version = project.mod_version
+group = project.maven_group
+base { archivesName = project.archives_base_name }
+
+// Baritone (W5 navigation). Not on a maven: CI downloads the API jar from the official GitHub release.
+// compileOnly: the player installs Baritone as its own mod; without it navigation reports "Baritone not installed".
+def baritoneVersion = '1.20.0'
+def baritoneJar = layout.buildDirectory.file("baritone/baritone-api-fabric-${baritoneVersion}.jar")
+def downloadBaritone = tasks.register('downloadBaritone') {
+    def out = baritoneJar
+    def url = "https://github.com/cabaletta/baritone/releases/download/v${baritoneVersion}/baritone-api-fabric-${baritoneVersion}.jar"
+    outputs.file(out)
+    doLast {
+        def f = out.get().asFile
+        f.parentFile.mkdirs()
+        URI.create(url).toURL().withInputStream { i -> f.withOutputStream { o -> o << i } }
+    }
+}
+
+repositories {
+    // Mod Menu (optional, compile only; the mod works without it)
+    maven { url = "https://maven.terraformersmc.com/releases" }
+}
+
+dependencies {
+    compileOnly files(baritoneJar).builtBy(downloadBaritone)
+    // Not on the smoke-test runtime: with Baritone loaded the test passes, but Baritone's worker threads keep the
+    // JVM alive after the game stops and the shutdown watchdog fails the job (checked 2026-12-13).
+
+    // 26.x is unobfuscated: Mojang names, no mappings line, plain implementation.
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    compileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false }
+
+    testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+test {
+    useJUnitPlatform()
+    // show the assertion message in the CI log, not only the line number
+    testLogging { exceptionFormat = "full"; events "failed" }
+}
+
+// Smoke test in a real client (CI: `gradle runClientGameTest` under xvfb). Starts Minecraft with the mod,
+// so every mixin, key binding and module init runs, opens a singleplayer world and drives the main
+// features for a few seconds. Source: src/gametest/.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "macrorecorder-gametest"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+    }
+}
+
+processResources {
+    inputs.property "version", project.version
+    filesMatching("fabric.mod.json") { expand "version": project.version }
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
+}
+tasks.withType(JavaCompile).configureEach { it.options.release = 25 }

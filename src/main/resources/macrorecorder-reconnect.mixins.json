@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "dev.buildingmod.macro.reconnect.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["PlayerTabOverlayMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

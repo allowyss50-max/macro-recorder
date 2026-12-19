@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.buildingmod.macro.playback.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["EntityViewMixin", "LocalPlayerViewMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

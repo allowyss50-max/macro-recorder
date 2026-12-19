@@ -1,0 +1,11 @@
+{
+  "key.category.macrorecorder.preview": "Macro Recorder: Preview & moving",
+  "key.macrorecorder.preview.toggle": "Show / hide the preview",
+  "key.macrorecorder.wand.forward": "Move the build forward",
+  "key.macrorecorder.wand.back": "Move the build back",
+  "key.macrorecorder.wand.left": "Move the build left",
+  "key.macrorecorder.wand.right": "Move the build right",
+  "key.macrorecorder.wand.up": "Move the build up",
+  "key.macrorecorder.wand.down": "Move the build down",
+  "key.macrorecorder.wand.reset": "Put the build back where it was recorded"
+}

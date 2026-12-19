@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "id": "macrorecorder",
+  "version": "${version}",
+  "name": "Macro Recorder",
+  "description": "Records your in-game inputs and plays them back, like TinyTask for Minecraft.",
+  "authors": [
+    "Alex"
+  ],
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.buildingmod.macro.MacroRecorderClient"
+    ],
+    "modmenu": [
+      "dev.buildingmod.macro.ui.ModMenuIntegration"
+    ]
+  },
+  "mixins": [
+    "macrorecorder.mixins.json",
+    "macrorecorder-capture.mixins.json",
+    "macrorecorder-extract.mixins.json",
+    "macrorecorder-exec.mixins.json",
+    "macrorecorder-preview.mixins.json",
+    "macrorecorder-config.mixins.json",
+    "macrorecorder-nav.mixins.json",
+    "macrorecorder-homes.mixins.json",
+    "macrorecorder-inventory.mixins.json",
+    "macrorecorder-safety.mixins.json",
+    "macrorecorder-combat.mixins.json",
+    "macrorecorder-schematic.mixins.json",
+    "macrorecorder-materials.mixins.json",
+    "macrorecorder-reconnect.mixins.json",
+    "macrorecorder-queue.mixins.json",
+    "macrorecorder-craft.mixins.json",
+    "macrorecorder-tools.mixins.json",
+    "macrorecorder-editor.mixins.json",
+    "macrorecorder-coop.mixins.json",
+    "macrorecorder-playback.mixins.json",
+    "macrorecorder-movement.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "recommends": {
+    "baritone": "*",
+    "modmenu": "*"
+  }
+}

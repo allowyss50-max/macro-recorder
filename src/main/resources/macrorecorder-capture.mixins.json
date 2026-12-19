@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "dev.buildingmod.macro.capture.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "GuiClickMixin",
+    "RenderFrameMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

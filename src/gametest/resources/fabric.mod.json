@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "macrorecorder-gametest",
+  "version": "1.0.0",
+  "name": "Macro Recorder smoke test",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.buildingmod.macro.gametest.TestServerCommands"
+    ],
+    "client": [
+      "dev.buildingmod.macro.gametest.SmoothSampler"
+    ],
+    "fabric-client-gametest": [
+      "dev.buildingmod.macro.gametest.FeatureTest",
+      "dev.buildingmod.macro.gametest.LayoutTest",
+      "dev.buildingmod.macro.gametest.LoadSmokeTest",
+      "dev.buildingmod.macro.gametest.ReconnectTest",
+      "dev.buildingmod.macro.gametest.CoopTest",
+      "dev.buildingmod.macro.gametest.HotbarSmoothTest",
+      "dev.buildingmod.macro.gametest.CameraTest",
+      "dev.buildingmod.macro.gametest.MovementTest",
+      "dev.buildingmod.macro.gametest.SmoothnessTest"
+    ]
+  },
+  "depends": {
+    "macrorecorder": "*"
+  }
+}

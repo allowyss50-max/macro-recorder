@@ -1,0 +1,83 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: current
+      - run: gradle build --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macro-recorder-jar
+          path: build/libs/*.jar
+      - name: Publish jar to the "latest" release (main only)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Macro Recorder (latest build)
+          prerelease: true
+          make_latest: false
+          body: "Built automatically from main. Minecraft 26.3 + Fabric Loader 0.20.1. Put this jar in your mods folder with Fabric API (26.3) and Baritone 1.20.0 for Fabric (needed for pathfinding: https://github.com/cabaletta/baritone/releases/tag/v1.20.0). Mod Menu is optional."
+          files: build/libs/macro-recorder-*.jar
+
+  # Starts the real game with the mod (headless, software rendering) and runs src/gametest:
+  # catches mixin/name mismatches, init crashes and tick errors that unit tests cannot see.
+  client-smoke-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: current
+      - name: Install a virtual display and software GL
+        run: sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers libgl1-mesa-dri
+      - name: Run the client smoke test
+        run: xvfb-run -a -s "-screen 0 1280x720x24" gradle runClientGameTest --stacktrace
+      - name: Test report in the job summary
+        if: ${{ !cancelled() }}
+        run: cat build/run/clientGameTest/test-report.md >> "$GITHUB_STEP_SUMMARY" || echo "no report"
+      - name: Publish screenshots, test report and log to the "ci-results" release
+        # Only main: parallel branches would overwrite each other's report.
+        # Other branches: read the job summary, or the client-smoke-test-logs artifact.
+        if: ${{ !cancelled() && (github.ref_name == 'main') }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ci-results >/dev/null 2>&1 || gh release create ci-results --prerelease --title "CI results" --notes "Screenshots, test report and log from the latest in-game test run on main."
+          # Remove pictures of earlier runs (only files named [NNNN_]ui-*.png / feature-*.png).
+          gh release view ci-results --json assets -q '.assets[].name' | grep -E '^([0-9]{4}_)?(ui|feature)-.*\.png$' | while read n; do gh release delete-asset ci-results "$n" -y; done || true
+          mkdir -p shots
+          for f in build/run/clientGameTest/screenshots/*.png; do [ -f "$f" ] || continue; n=$(basename "$f"); cp "$f" "shots/${n#*_}"; done
+          ls shots/*.png >/dev/null 2>&1 && gh release upload ci-results shots/*.png --clobber || echo "no screenshots"
+          [ -f build/run/clientGameTest/test-report.md ] && cp build/run/clientGameTest/test-report.md ci-test-report.md && gh release upload ci-results ci-test-report.md --clobber || echo "no report"
+          [ -f build/run/clientGameTest/logs/latest.log ] && cp build/run/clientGameTest/logs/latest.log ci-latest.log && gh release upload ci-results ci-latest.log --clobber || echo "no log"
+      - name: Upload game logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-smoke-test-logs
+          path: |
+            build/run/clientGameTest/test-report.md
+            build/run/clientGameTest/logs/
+            build/run/clientGameTest/screenshots/
+            build/run/clientGameTest/crash-reports/
+            build/run/clientGameTest/smoothness/
+          if-no-files-found: ignore

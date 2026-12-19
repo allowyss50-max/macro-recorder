@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.buildingmod.macro.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["KeyMappingAccessor", "KeyboardHandlerMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

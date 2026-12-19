@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "dev.buildingmod.macro.movement.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ClientInputAccessor",
+    "EntityTurnMixin",
+    "KeyboardInputMixin",
+    "KeyMappingRealInputMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
