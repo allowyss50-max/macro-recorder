@@ -18,6 +18,7 @@ public final class StatsInit {
         recorder = new StatsRecorder(store);
         V4Services.listeners.add(recorder);
         SafeTick.end("stats", recorder::tick);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> recorder.gameClosing());
         V4Services.toolButtons.add(new ToolButton("build-stats", "≡ Build stats",
                 "See what each build did: blocks placed, how long it took and how much money it spent on /shop.",
                 StatsScreen::new));
