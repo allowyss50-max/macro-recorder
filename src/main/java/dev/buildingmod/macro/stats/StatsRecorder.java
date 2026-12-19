@@ -123,7 +123,9 @@ public final class StatsRecorder implements RunListener {
     public void tick(Minecraft mc) {
         if (current == null) return;
         Executor ex = Services.executor;
-        boolean paused = ex != null && ex.isPaused();
+        // The executor also waits while the singleplayer pause menu is open (the world is frozen):
+        // that is paused time, not building time.
+        boolean paused = (ex != null && ex.isPaused()) || (mc != null && mc.isPaused());
         long now = System.currentTimeMillis();
         sample(now, paused);
         if (now - lastSave >= SAVE_EVERY_MS) {
@@ -140,6 +142,13 @@ public final class StatsRecorder implements RunListener {
         double spent = ItemSources.spent();
         if (spent > lastSpent) s.moneySpent += spent - lastSpent;
         lastSpent = spent; // also follows a reset of the total (it only goes down then)
+    }
+
+    /** The game is closing: keep the numbers counted since the last 15 s save (shown as "game closed" next start). */
+    public void gameClosing() {
+        if (current == null) return;
+        sample(System.currentTimeMillis(), false);
+        save();
     }
 
     void save() {

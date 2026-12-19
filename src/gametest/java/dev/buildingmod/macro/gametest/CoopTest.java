@@ -12,6 +12,10 @@ import dev.buildingmod.macro.api.v3.V3Services;
 import dev.buildingmod.macro.config.ConfigPaths;
 import dev.buildingmod.macro.config.ProgramCodec;
 import dev.buildingmod.macro.coop.net.CoopMessages;
+import dev.buildingmod.macro.coop.net.CoopNet;
+import dev.buildingmod.macro.coop.panel.TeamPanel;
+import dev.buildingmod.macro.coop.panel.TeamPanelInit;
+import dev.buildingmod.macro.coop.panel.TeamStatus;
 import dev.buildingmod.macro.coop.net.CoopNode;
 import dev.buildingmod.macro.coop.net.NodeConfig;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -31,6 +35,8 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * TEST_GUIDE part J (co-op) on a real dedicated server. The game client is one member; the other accounts
@@ -230,6 +236,108 @@ public class CoopTest implements FabricClientGameTest {
             Checks.expect(bad.isEmpty(), "wrong blocks: " + bad);
             Checks.expect(optionBack, "'pause on lost focus' was not put back after the run");
         });
+
+        Checks.check("J6", "Team panel (guide T3-T5, T7): every window listed with the leader, live build status, details, gone after closing", () -> {
+            fakes.forEach(FakeMember::close);
+            fakes.clear();
+            c.runOnClient(mc -> Settings.coopEnabled = false);
+            c.waitTicks(10);
+            clear(hut);
+            c.runOnClient(mc -> Settings.coopEnabled = true);
+            Checks.expect(Kit.waitUntil(c, 20 * 20, () -> V3Services.coop.isActive() && V3Services.coop.isLeader()),
+                    "client is not leader again");
+            BlockPos altAt = new BlockPos(ORIGIN.getX() + 12, Y, ORIGIN.getZ());
+            FakeMember alt = new FakeMember("Alt1", key, altAt, -1);
+            fakes.add(alt);
+            Checks.expect(Kit.waitUntil(c, 20 * 15, () -> V3Services.coop.members().size() == 2), "members: "
+                    + V3Services.coop.members());
+            // Alt1 sends its status once a second, like the mod in another window; it keeps what it hears.
+            List<TeamStatus> heard = new CopyOnWriteArrayList<>();
+            alt.node.on(TeamStatus.TYPE, (from, b) -> heard.add(TeamStatus.fromJson(from, b)));
+            AtomicBoolean sending = new AtomicBoolean(true);
+            Thread sender = new Thread(() -> {
+                while (sending.get() && alt.node.isRunning()) {
+                    TeamStatus st = new TeamStatus("Alt1", TeamStatus.State.IDLE, "Waiting (nothing to do)", -1, 0, 18, 20, 17,
+                            altAt.getX(), altAt.getY(), altAt.getZ(), "minecraft:overworld", "minecraft:oak_planks", 30,
+                            Map.of("minecraft:oak_planks", 64, "minecraft:torch", 16), System.currentTimeMillis());
+                    alt.node.broadcast(TeamStatus.TYPE, st.toJson());
+                    try {
+                        Thread.sleep(1000);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+            }, "fake-team-status");
+            sender.setDaemon(true);
+            sender.start();
+            try {
+                // T3: the other window shows up within about 2 s, the client is the leader
+                long t0 = System.currentTimeMillis();
+                boolean listed = waitMs(6_000, () -> altStatus() != null);
+                long tookMs = System.currentTimeMillis() - t0;
+                Checks.expect(listed, "Alt1 is not in the team list after 6 s; others: " + c.computeOnClient(mc -> TeamPanelInit.panel().others()));
+                Checks.LOG.info("[CHECK] J6 Alt1 listed after {} ms", tookMs);
+                Checks.expect(tookMs <= 3_000, "Alt1 took " + tookMs + " ms to show up (guide: ~2 s)");
+                Checks.expect(me.equals(c.computeOnClient(mc -> CoopNet.node().leaderName())), "the client is not shown as leader");
+                Checks.expect(waitMs(3_000, () -> heard.stream().anyMatch(h -> h.player().equals(me))),
+                        "Alt1 heard no status from the client");
+                // T5: the details of the other window
+                TeamStatus a = altStatus();
+                TeamStatus self = c.computeOnClient(mc -> TeamPanelInit.panel().self());
+                Checks.expect(a.x() == altAt.getX() && a.y() == altAt.getY() && a.z() == altAt.getZ(), "Alt1 at " + a.x() + " " + a.y() + " " + a.z());
+                Checks.expect(a.health() == 18 && a.food() == 17 && a.freeSlots() == 30, "health/food/free: " + a.health() + " " + a.food() + " " + a.freeSlots());
+                Checks.expect(Integer.valueOf(64).equals(a.items().get("minecraft:oak_planks")) && a.held().equals("minecraft:oak_planks"),
+                        "items " + a.items() + ", held " + a.held());
+                int d = a.distanceTo(self.x(), self.y(), self.z(), self.dimension());
+                Checks.expect(d > 0, "distance to Alt1: " + d + " (self in " + self.dimension() + ")");
+                // T4: the leader starts a build; the other window hears "Building", the progress and the blocks placed
+                heard.clear();
+                c.runOnClient(mc -> Services.selected = hut);
+                Kit.clearMessages(c);
+                Kit.combo(c, InputConstants.KEY_S);
+                Checks.expect(Kit.waitUntil(c, 40, Kit::running), "P+S did not start; " + Kit.messages(c));
+                boolean done = Kit.waitUntil(c, 20 * 150, () -> !Kit.running() && alt.idle());
+                Kit.combo(c, InputConstants.KEY_X);
+                Checks.expect(done, "the build did not finish; messages: " + Kit.messages(c));
+                List<TeamStatus> mine = heard.stream().filter(h -> h.player().equals(me)).toList();
+                Checks.expect(mine.stream().anyMatch(h -> h.state() == TeamStatus.State.BUILDING && h.activity().startsWith("Building")
+                        && h.progress() >= 0), "Alt1 never heard \"Building\" with a progress: "
+                        + mine.stream().map(h -> h.state() + " " + h.activity() + " " + h.progress()).toList());
+                Checks.expect(mine.stream().anyMatch(h -> h.placed() > 0), "\"Blocks placed this build\" never went up");
+                // T7: Alt1 closes; it leaves the list within ~10 s
+                sending.set(false);
+                alt.close();
+                t0 = System.currentTimeMillis();
+                boolean gone = waitMs(15_000, () -> altStatus() == null);
+                tookMs = System.currentTimeMillis() - t0;
+                Checks.expect(gone, "Alt1 is still listed 15 s after closing");
+                Checks.LOG.info("[CHECK] J6 Alt1 gone after {} ms", tookMs);
+                Checks.expect(tookMs <= 11_000, "Alt1 took " + tookMs + " ms to leave the list (guide: ~10 s)");
+            } finally {
+                sending.set(false);
+            }
+        });
+    }
+
+    /** Alt1's last status as the client's team panel has it, or null. */
+    private TeamStatus altStatus() {
+        return c.computeOnClient(mc -> {
+            for (TeamPanel.Received r : TeamPanelInit.panel().others()) if (r.status().player().equals("Alt1")) return r.status();
+            return null;
+        });
+    }
+
+    /** Waits up to ms of real time for cond (checked once a tick). */
+    private boolean waitMs(long ms, java.util.function.BooleanSupplier cond) {
+        long end = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < end) {
+            try {
+                if (cond.getAsBoolean()) return true;
+            } catch (RuntimeException ignored) {
+            }
+            c.waitTick();
+        }
+        return cond.getAsBoolean();
     }
 
     // ---- helpers -----------------------------------------------------------------------------------
