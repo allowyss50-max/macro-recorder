@@ -257,6 +257,11 @@ public class LibraryScreen extends Screen {
         names.clear();
     }
 
+    /** Files were added from the Import screen (dragged onto it): read the list again when we come back. */
+    void filesChanged() {
+        names.clear();
+    }
+
     @Override
     public void onClose() {
         minecraft.gui.setScreen(parent);
