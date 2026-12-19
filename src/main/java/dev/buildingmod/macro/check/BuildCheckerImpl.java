@@ -71,9 +71,9 @@ public final class BuildCheckerImpl implements BuildChecker {
             actions.add(new MacroAction.PlaceBlock(tick++, rel, w.wanted(), faces.get(w.key())));
         }
         String dim = "";
-        String name = "fix";
+        String name = "fix" + BuildChecker.FIX_SUFFIX;
         if (original != null) {
-            name = original.name() + " (fixing)";
+            name = original.name() + BuildChecker.FIX_SUFFIX;
             if (original.segments() != null && !original.segments().isEmpty() && original.segments().get(0).dimension() != null) {
                 dim = original.segments().get(0).dimension();
             }

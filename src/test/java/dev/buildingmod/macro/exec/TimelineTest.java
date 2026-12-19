@@ -57,6 +57,24 @@ class TimelineTest {
     }
 
     @Test
+    void resumePositionOfATimelineStepIsTheFirstActionNotYetReplayed() {
+        MacroProgram p = program(List.of());
+        List<Step> steps = Timeline.repetition(p, 0);
+        // seg0 actions: MoveTo@5, Place@8, Click@12, Click@15, MoveTo@20, Command@20 | seg1: Break@40
+        assertEquals(0, Timeline.semanticIndex(p, steps.get(0))); // walk to the segment
+        assertEquals(0, Timeline.semanticIndex(p, steps.get(1))); // raw[0,12): nothing done yet
+        assertEquals(2, Timeline.semanticIndex(p, steps.get(2))); // click@12: walk + place are done
+        assertEquals(2, Timeline.semanticIndex(p, steps.get(3))); // raw[12,15)
+        assertEquals(3, Timeline.semanticIndex(p, steps.get(4))); // click@15
+        assertEquals(4, Timeline.semanticIndex(p, steps.get(6))); // command@20 (MoveTo@20 comes first)
+        assertEquals(1, steps.get(8).segment());
+        assertEquals(0, Timeline.semanticIndex(p, steps.get(8))); // seg1 raw[21,50): the break is still to do
+        // a chunk after the last action of its segment: the segment is done
+        Step late = new Step(0, 1, 5, new MacroAction.RawInput(45, List.of()), steps.get(8).placement(), false);
+        assertEquals(1, Timeline.semanticIndex(p, late));
+    }
+
+    @Test
     void onlyUntouchedProgramsAtTheRecordedSpotAreEligible() {
         MacroProgram p = program(List.of());
         assertTrue(Timeline.eligible(p, p.segments()));

@@ -22,4 +22,12 @@ public interface BuildChecker {
     record Result(int checked, int wrong, int notLoaded, MacroProgram fix, String firstWrong) {}
 
     Result check(Minecraft mc, BuildRun run);
+
+    /** Ending of a fix program's name (see {@link Result#fix}). */
+    String FIX_SUFFIX = " (fixing)";
+
+    /** True for a fix program made by the checker: it only holds the wrong blocks, never the whole build. */
+    static boolean isFixProgram(MacroProgram p) {
+        return p != null && p.name() != null && p.name().endsWith(FIX_SUFFIX);
+    }
 }
