@@ -154,6 +154,8 @@ public class ImportScreen extends Screen {
     public void onFilesDrop(List<Path> dropped) {
         SharedFiles.Result r = SharedFiles.importDropped(dropped);
         show(r.message(), r.ok() ? Ui.GREEN : Ui.RED);
+        // My recordings caches its list: without this the dropped recording is missing after "Back" (F5).
+        if (parent != null) parent.filesChanged();
         rebuildWidgets();
     }
 
