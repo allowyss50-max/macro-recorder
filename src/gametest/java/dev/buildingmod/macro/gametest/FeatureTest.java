@@ -56,7 +56,7 @@ public class FeatureTest implements FabricClientGameTest {
             sp.getConnection().waitForChunksRender();
             TestWorld.setUpArea();
             for (TestWorld part : new TestWorld[]{new PartK(), new PartB(), new PartC(), new PartD(), new PartE(), new PartF(),
-                    new PartG(), new PartH(), new PartCreative(), new PartS(), new PartT(), new PartP(), new PartV4(), new PartRC()}) {
+                    new PartG(), new PartH(), new PartCreative(), new PartS(), new PartT(), new PartP(), new PartV4(), new PartV4ShareQueue(), new PartRC()}) {
                 try {
                     part.run();
                 } catch (Throwable t) {

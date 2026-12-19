@@ -33,6 +33,8 @@ public final class ScheduleInit {
     private static long lastCheck;
     /** A message that could not be shown yet (not in a world); shown on the next tick in a world. */
     private static String pending;
+    /** True while the start waits because something else runs (in a world): the reason if it is then missed. */
+    private static boolean waitedBusy;
 
     private ScheduleInit() {}
 
@@ -95,14 +97,19 @@ public final class ScheduleInit {
                     ? "⏰ The queue should start in 1 minute, but it is empty! Press "
                             + dev.buildingmod.macro.ui.Ui.key("key.macrorecorder.open_queue") + " to add recordings."
                     : "⏰ The queue starts in 1 minute (" + waiting() + " waiting). Go where it should start.");
+            case WAIT -> waitedBusy = mc.player != null && mc.level != null;
             case START -> {
+                waitedBusy = false;
                 save();
                 start(mc, at);
             }
             case MISSED -> {
                 save();
-                String msg = "⏰ The queue did not start at " + at + " because the game was closed or you were not in a"
-                        + " world." + (schedule.enabled() ? " Next try: " + QueueSchedule.when(schedule.next(),
+                String why = waitedBusy
+                        ? "something else was still running for more than 30 minutes"
+                        : "the game was closed or you were not in a world";
+                waitedBusy = false;
+                String msg = "⏰ The queue did not start at " + at + " because " + why + "." + (schedule.enabled() ? " Next try: " + QueueSchedule.when(schedule.next(),
                         now.toLocalDate()) + "." : "");
                 if (mc.player != null) say(mc, msg);
                 else pending = msg;
@@ -144,6 +151,8 @@ public final class ScheduleInit {
     }
 
     private static void say(Minecraft mc, String text) {
-        if (mc.player != null) mc.player.sendSystemMessage(Component.literal("[Macro] " + text));
+        if (mc.player == null) return;
+        mc.player.sendSystemMessage(Component.literal("[Macro] " + text));
+        dev.buildingmod.macro.ui.Notice.remember(text); // the in-game tests read what the player was told
     }
 }
