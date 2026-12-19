@@ -59,6 +59,22 @@ public final class Timeline {
         return a.equals(b);
     }
 
+    /**
+     * Where a timeline step is in the semantic plan ({@link Plan#repetition}): the index of the first
+     * action of its segment recorded at or after the step's first frame (actions.size() = the segment is
+     * done). Used to continue a timeline run after a crash: frames can't start halfway, the semantic plan
+     * can (it skips blocks that are already there).
+     */
+    public static int semanticIndex(MacroProgram p, Step step) {
+        if (step == null || step.index() < 0 || p == null || p.segments() == null
+                || step.segment() < 0 || step.segment() >= p.segments().size()) return 0;
+        List<MacroAction> acts = p.segments().get(step.segment()).actions();
+        if (acts == null) return 0;
+        int from = step.action().tick();
+        for (int i = 0; i < acts.size(); i++) if (acts.get(i).tick() >= from) return i;
+        return acts.size();
+    }
+
     /** The steps of one repetition in timeline mode. */
     public static List<Step> repetition(MacroProgram p, int rep) {
         List<Frame> frames = p.raw().frames();

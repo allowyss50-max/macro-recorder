@@ -262,7 +262,8 @@ public final class PlaybackModule {
         // A finished task was followed by the next one from the queue.
         if (running && exec instanceof ActionExecutor ae && ae.programsStarted() != seenStarts) {
             seenStarts = ae.programsStarted();
-            if (executorWasRunning) announceStart(mc, "✔ Done. ▶ Next in queue: " + ae.programName());
+            // A fix pass after the end-of-build check is the same build, not the next task (it says "Fixing them now").
+            if (executorWasRunning && ae.fixPass() == 0) announceStart(mc, "✔ Done. ▶ Next in queue: " + ae.programName());
         }
         if (executorWasRunning && !running) {
             String reason = exec.lastStopReason();
