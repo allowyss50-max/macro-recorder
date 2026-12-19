@@ -183,8 +183,10 @@ public final class ResumeTracker implements RunListener {
             String why = Services.executor.lastStopReason();
             return why == null || why.isEmpty() ? "It could not start." : why;
         }
-        mc.player.sendSystemMessage(Component.literal("§a[Macro] ▶ Continuing \"" + s.name() + "\" from "
-                + s.percent() + ". Press " + dev.buildingmod.macro.ui.Ui.key("key.macrorecorder.stop") + " to stop."));
+        String msg = "§a[Macro] ▶ Continuing \"" + s.name() + "\" from "
+                + s.percent() + ". Press " + dev.buildingmod.macro.ui.Ui.key("key.macrorecorder.stop") + " to stop.";
+        dev.buildingmod.macro.ui.Notice.remember(msg); // the in-game tests read it there
+        mc.player.sendSystemMessage(Component.literal(msg));
         return "";
     }
 

@@ -53,6 +53,13 @@ jobs:
       - name: Test report in the job summary
         if: ${{ !cancelled() }}
         run: cat build/run/clientGameTest/test-report.md >> "$GITHUB_STEP_SUMMARY" || echo "no report"
+      - name: Totals and failed checks as annotations (readable through the API from any branch)
+        if: ${{ !cancelled() }}
+        run: |
+          f=build/run/clientGameTest/test-report.md
+          [ -f "$f" ] || exit 0
+          echo "::notice title=In-game test report::$(sed -n 3p "$f")"
+          grep -F '| ❌ |' "$f" | head -10 | while IFS= read -r l; do echo "::error title=In-game check failed::$(printf '%s' "$l" | cut -c1-900)"; done
       - name: Publish screenshots, test report and log to the "ci-results" release
         # Only main: parallel branches would overwrite each other's report.
         # Other branches: read the job summary, or the client-smoke-test-logs artifact.

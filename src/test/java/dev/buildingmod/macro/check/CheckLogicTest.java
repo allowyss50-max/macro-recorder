@@ -99,6 +99,8 @@ class CheckLogicTest {
                 new CheckLogic.Wrong(k(102, 64, 100), "minecraft:stone", "minecraft:air", false));
         MacroProgram fix = BuildCheckerImpl.fixProgram(p, wrong);
         assertEquals("house (fixing)", fix.name());
+        assertTrue(dev.buildingmod.macro.api.v4.BuildChecker.isFixProgram(fix));
+        assertFalse(dev.buildingmod.macro.api.v4.BuildChecker.isFixProgram(p));
         assertEquals(1, fix.segments().size());
         BlockPos first = new BlockPos(101, 64, 100);
         assertEquals(first, fix.placements().get(0).origin());

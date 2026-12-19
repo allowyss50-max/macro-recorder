@@ -67,6 +67,11 @@ public class ActionExecutor implements Executor {
     /** Drift the safety monitor may treat as an external push while standing still. */
     static final double SAFETY_TOLERANCE = 8.0;
     private static final double ARRIVE_RANGE = 0.8;
+    /**
+     * Walk to the start of a fix program: only near it. Its origin is the first wrong block, often a hole in a
+     * wall or floor nobody can stand in; each PlaceBlock walks into reach by itself.
+     */
+    private static final double FIX_START_RANGE = 3.0;
     private static final int TELEPORT_TIMEOUT = 200;
     private static final int GUI_TIMEOUT = 100;
     private static final int PLACE_ATTEMPTS = 5;
@@ -209,8 +214,10 @@ public class ActionExecutor implements Executor {
             this.buildRun = BuildRun.of(program);
             this.fixPass = 0;
             this.wrongAtFirstCheck = 0;
+            // Never for a fix program ("Check my build" -> Fix them): its box holds only the wrong blocks,
+            // so clearing it would break the right blocks of the build around them.
             this.clearPending = how == RunListener.Start.NEW && Settings.clearAreaFirst && buildRun.isBuild()
-                    && V4Services.clearer != null;
+                    && V4Services.clearer != null && !BuildChecker.isFixProgram(program);
         } else {
             this.clearPending = false;
         }
@@ -219,7 +226,9 @@ public class ActionExecutor implements Executor {
         this.clearWaitTicks = 0;
         this.reps = how == RunListener.Start.FIX_PASS ? 1 : Plan.repetitions(program, Settings.repetitions, loop);
         this.rep = 0;
-        this.timeline = how != RunListener.Start.FIX_PASS && Settings.timelineReplay && !coopActive()
+        // Only a fresh start replays frames: frames can't start halfway (a resumed run would replay a whole
+        // chunk from a different spot and place blocks twice), the semantic plan skips what is already built.
+        this.timeline = how == RunListener.Start.NEW && Settings.timelineReplay && !coopActive()
                 && Timeline.eligible(program, freshSegments(program))
                 && !Timeline.breaksNeedSurvivalMining(program, mc.player != null && mc.player.isCreative());
         this.steps = steps(0);
@@ -796,6 +805,8 @@ public class ActionExecutor implements Executor {
     public int[] position() {
         if (steps.isEmpty() || stepIndex >= steps.size()) return new int[]{rep, segments(), 0};
         Step s = steps.get(stepIndex);
+        // Timeline steps are frame chunks: resume (semantic plan) at the first action of the chunk.
+        if (timeline) return new int[]{rep, s.segment(), Timeline.semanticIndex(program, s)};
         return new int[]{rep, s.segment(), Math.max(0, s.index())};
     }
 
@@ -855,7 +866,8 @@ public class ActionExecutor implements Executor {
         }
 
         return switch (a) {
-            case MacroAction.MoveTo m -> moveTo(mc, player, pl.toWorld(m.rel()));
+            case MacroAction.MoveTo m -> moveTo(mc, player, pl.toWorld(m.rel()),
+                    step.synthetic() && (fixPass > 0 || BuildChecker.isFixProgram(program)) ? FIX_START_RANGE : ARRIVE_RANGE);
             case MacroAction.PlaceBlock p -> place(mc, player, pl, p);
             case MacroAction.BreakBlock b -> breakBlock(mc, player, pl.toWorld(b.rel()));
             case MacroAction.UseOnBlock u -> useOn(mc, player, pl.toWorld(u.rel()), pl.rotation().rotate(u.face()), u.itemId());
@@ -891,10 +903,10 @@ public class ActionExecutor implements Executor {
         return true;
     }
 
-    private TaskStatus moveTo(Minecraft mc, LocalPlayer player, BlockPos target) {
+    private TaskStatus moveTo(Minecraft mc, LocalPlayer player, BlockPos target, double range) {
         // Walked here sneaking (e.g. along an edge): sneak too when we steer ourselves. Baritone keeps its own footing.
         if (recordedSneak() && (Services.navigator == null || walkFallback)) sneak.want();
-        TaskStatus s = navigate(mc, player, target, ARRIVE_RANGE);
+        TaskStatus s = navigate(mc, player, target, range);
         if (s.state() == TaskStatus.State.DONE) anchor = player.position();
         return s;
     }
