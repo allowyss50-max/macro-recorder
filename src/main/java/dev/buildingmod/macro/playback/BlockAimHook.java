@@ -45,6 +45,13 @@ public final class BlockAimHook implements TimelineHook {
     private Recording cachedFor;
     private Map<Integer, BlockTargets.Target> targets = Map.of();
     private int nudges;
+    /**
+     * A run that replays the recording where it was recorded (timeline mode or plain playback) is going:
+     * only then are the recorded block positions the world positions. The executor also replays raw
+     * frames for moved or rotated placements, without onStart: there this hook must not aim at the
+     * recorded (old) spot.
+     */
+    private boolean inPlace;
 
     private BlockAimHook() {}
 
@@ -56,17 +63,19 @@ public final class BlockAimHook implements TimelineHook {
     public void onStart(Minecraft mc, Recording recording) {
         load(recording);
         nudges = 0;
+        inPlace = true;
     }
 
     @Override
     public void onStop(Minecraft mc) {
         if (nudges > 0) LOG.info("Block aim: corrected {} click(s) onto the recorded block", nudges);
         nudges = 0;
+        inPlace = false;
     }
 
     @Override
     public void afterFrame(Minecraft mc, LocalPlayer p, Recording recording, int tick, Frame f) {
-        if (recording == null || tick < 0 || mc.level == null) return;
+        if (!inPlace || recording == null || tick < 0 || mc.level == null) return;
         if (recording != cachedFor) load(recording);
         BlockTargets.Target t = targets.get(tick);
         if (t == null) return;
@@ -132,6 +141,7 @@ public final class BlockAimHook implements TimelineHook {
         if (best == null) return false;
         p.setYRot(bestYaw);
         p.setXRot(bestPitch);
+        CameraDriver.acceptNudge(p); // the view stays on the recorded camera, no one-tick snap
         mc.hitResult = best;
         nudges++;
         return true;

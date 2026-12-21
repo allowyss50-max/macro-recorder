@@ -13,11 +13,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class KeyMappingRealInputMixin {
     @Inject(method = "set", at = @At("HEAD"), cancellable = true)
     private static void macrorecorder$replaySet(InputConstants.Key key, boolean down, CallbackInfo ci) {
-        if (RealInputBlock.blocks(key)) ci.cancel();
+        try {
+            if (RealInputBlock.blocks(key)) ci.cancel();
+        } catch (RuntimeException | LinkageError e) {
+            dev.buildingmod.macro.SafeTick.mixinFailed("KeyMapping.set hook", e);
+        }
     }
 
     @Inject(method = "click", at = @At("HEAD"), cancellable = true)
     private static void macrorecorder$replayClick(InputConstants.Key key, CallbackInfo ci) {
-        if (RealInputBlock.blocks(key)) ci.cancel();
+        try {
+            if (RealInputBlock.blocks(key)) ci.cancel();
+        } catch (RuntimeException | LinkageError e) {
+            dev.buildingmod.macro.SafeTick.mixinFailed("KeyMapping.click hook", e);
+        }
     }
 }

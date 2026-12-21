@@ -55,4 +55,13 @@ class ShareFileTest {
         assertEquals("unnamed.mcmacro", ShareFile.fileName(" "));
         assertFalse(ShareFile.fileName("../../evil").contains("/"));
     }
+
+    @Test
+    void eventsTravelWithTheFileAndOldFilesHaveNone() throws IOException {
+        ShareFile.Info info = new ShareFile.Info("tower", "Alex", 1234L, 1, 2, 3);
+        String events = "macroevents 1\nPLACE 3 1 1 2 minecraft:cobblestone UP\n";
+        assertEquals(events, ShareFile.read(ShareFile.write(info, PROGRAM, events)).eventsText());
+        assertNull(ShareFile.read(ShareFile.write(info, PROGRAM)).eventsText());
+        assertNull(ShareFile.read(PROGRAM.getBytes(StandardCharsets.UTF_8)).eventsText());
+    }
 }

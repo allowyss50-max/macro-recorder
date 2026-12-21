@@ -32,7 +32,7 @@ public final class ConfigInit {
         } catch (Exception e) {
             LOG.warn("Could not read item_sources.json", e);
         }
-        Services.library = new FileMacroLibrary(ConfigPaths.library());
+        Services.library = new FileMacroLibrary(ConfigPaths.library(), ConfigPaths.root().resolve("recordings"));
         dev.buildingmod.macro.keys.ComboKeys.load();
 
         KeyMapping.Category category =

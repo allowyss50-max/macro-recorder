@@ -19,8 +19,9 @@ import java.util.zip.GZIPOutputStream;
  * {@code config/macrorecorder/shared/} (or drag it onto the game window) and press Import.
  *
  * <p>Layout: gzip of a small JSON object
- * {@code {"mcmacro":1, "name", "author", "createdAt", "blocks", "steps", "seconds", "program": {...}}}
- * where "program" is the normal library JSON ({@link ProgramCodec}). The header is there so the Import
+ * {@code {"mcmacro":1, "name", "author", "createdAt", "blocks", "steps", "seconds", "program": {...}, "events": "..."}}
+ * where "program" is the normal library JSON ({@link ProgramCodec}) and the optional "events" is the
+ * recording's .events file, so an imported recording plays exactly like it does on the sharer's computer. The header is there so the Import
  * screen can show "tower, by Alex, 120 blocks" without decoding the whole program.
  *
  * <p>{@link #read} also accepts the old plain {@code .json} exports (a bare program object), gzip or not.
@@ -42,10 +43,21 @@ public final class ShareFile {
         }
     }
 
-    /** A decoded file: the header and the program JSON to hand to {@link ProgramCodec#decode}. */
-    public record Contents(Info info, String programJson) {}
+    /**
+     * A decoded file: the header, the program JSON to hand to {@link ProgramCodec#decode}, and the
+     * recording's world events ({@code EventCodec} text) or null when the file has none (old files).
+     */
+    public record Contents(Info info, String programJson, String eventsText) {}
 
     public static byte[] write(Info info, String programJson) throws IOException {
+        return write(info, programJson, null);
+    }
+
+    /**
+     * eventsText: the recording's .events file (what lets playback aim clicks at the recorded block and
+     * refill the hotbar like the recording did). null = leave it out.
+     */
+    public static byte[] write(Info info, String programJson, String eventsText) throws IOException {
         JsonObject o = new JsonObject();
         o.addProperty("mcmacro", FORMAT);
         o.addProperty("name", info.name());
@@ -55,6 +67,7 @@ public final class ShareFile {
         o.addProperty("steps", info.steps());
         o.addProperty("seconds", info.seconds());
         o.add("program", JsonParser.parseString(programJson));
+        if (eventsText != null && !eventsText.isEmpty()) o.addProperty("events", eventsText);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (GZIPOutputStream gz = new GZIPOutputStream(bytes)) {
             gz.write(GSON.toJson(o).getBytes(StandardCharsets.UTF_8));
@@ -81,11 +94,12 @@ public final class ShareFile {
             String name = str(o, "name", str(program, "name", "unnamed"));
             Info info = new Info(name, str(o, "author", ""), longOr(o, "createdAt", 0),
                     intOr(o, "blocks", -1), intOr(o, "steps", -1), intOr(o, "seconds", -1));
-            return new Contents(info, program.toString());
+            String events = str(o, "events", null);
+            return new Contents(info, program.toString(), events == null || events.isEmpty() ? null : events);
         }
         // Old export: the bare library JSON.
         if (!o.has("name")) throw new IOException("this is not a recording file");
-        return new Contents(Info.unknown(str(o, "name", "unnamed")), text);
+        return new Contents(Info.unknown(str(o, "name", "unnamed")), text, null);
     }
 
     private static String text(byte[] data) throws IOException {

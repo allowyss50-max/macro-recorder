@@ -91,8 +91,13 @@ public final class EventLog {
     }
 
     Path file(String recordingName) {
+        return fileIn(dir, recordingName);
+    }
+
+    /** Where the events of the recording {@code recordingName} are kept in {@code recordingsDir}. */
+    public static Path fileIn(Path recordingsDir, String recordingName) {
         String f = FileRecordingStore.fileName(recordingName);
-        return dir.resolve(f.substring(0, f.length() - FileRecordingStore.EXT.length()) + ".events");
+        return recordingsDir.resolve(f.substring(0, f.length() - FileRecordingStore.EXT.length()) + ".events");
     }
 
     private static void save(Path file, List<CapturedEvent> events) throws IOException {

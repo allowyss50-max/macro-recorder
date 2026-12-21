@@ -255,4 +255,26 @@ class CameraStateTest {
         s.endTick(57, 3); // real angles changed by the mouse between ticks
         assertFalse(s.view(0.5f, v));
     }
+
+    @Test
+    void aClickNudgeDoesNotSnapTheCamera() {
+        CameraState s = new CameraState();
+        float[] v = new float[2];
+        s.play(10, 5, 20, 7, null);
+        s.acceptNudge(18, 9); // BlockAimHook turned the real aim for this tick's click
+        s.endTick(18, 9);
+        assertTrue(s.view(0.5f, v), "the view still follows the recording");
+        assertEquals(15f, v[0], 1e-4f);
+        assertEquals(6f, v[1], 1e-4f);
+
+        s.acceptNudge(40, 0); // between ticks (not armed): ignored, a real turn still switches it off
+        s.endTick(40, 0);
+        assertFalse(s.view(0.5f, v));
+
+        CameraState g = new CameraState();
+        g.glide(0, 0, 90, 0, 3);
+        g.acceptNudge(45, 0); // only replay ticks take nudges
+        g.endTick(45, 0);
+        assertFalse(g.view(0.5f, v));
+    }
 }

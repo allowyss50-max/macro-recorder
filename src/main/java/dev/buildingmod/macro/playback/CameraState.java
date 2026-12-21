@@ -101,6 +101,19 @@ public final class CameraState {
         valid = false; // becomes valid at the end of this tick
     }
 
+    /**
+     * PLAY tick: the caller turned the real angles a little for this tick only (BlockAimHook makes a
+     * click land on the recorded block). Accept the new real angles so the override stays on and the
+     * view keeps following the recorded path; without this the real angles would no longer match, the
+     * override would switch off and the camera would jump to the nudged aim for one tick and back.
+     * Does nothing outside a PLAY tick.
+     */
+    public void acceptNudge(float yaw, float pitch) {
+        if (mode != Mode.PLAY || !armed) return;
+        logicalYaw = yaw;
+        logicalPitch = pitch;
+    }
+
     /** Stop overriding (playback stopped or paused, wait tick). */
     public void off() {
         mode = Mode.OFF;

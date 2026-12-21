@@ -17,13 +17,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class LocalPlayerViewMixin {
     @Inject(method = "getViewYRot", at = @At("HEAD"), cancellable = true, require = 0)
     private void macrorecorder$viewYaw(float partialTick, CallbackInfoReturnable<Float> cir) {
-        float v = CameraDriver.view((LocalPlayer) (Object) this, partialTick, true);
-        if (!Float.isNaN(v)) cir.setReturnValue(v);
+        try {
+            float v = CameraDriver.view((LocalPlayer) (Object) this, partialTick, true);
+            if (!Float.isNaN(v)) cir.setReturnValue(v);
+        } catch (RuntimeException | LinkageError e) {
+            dev.buildingmod.macro.SafeTick.mixinFailed("playback camera view", e);
+        }
     }
 
     @Inject(method = "getViewXRot", at = @At("HEAD"), cancellable = true, require = 0)
     private void macrorecorder$viewPitch(float partialTick, CallbackInfoReturnable<Float> cir) {
-        float v = CameraDriver.view((LocalPlayer) (Object) this, partialTick, false);
-        if (!Float.isNaN(v)) cir.setReturnValue(v);
+        try {
+            float v = CameraDriver.view((LocalPlayer) (Object) this, partialTick, false);
+            if (!Float.isNaN(v)) cir.setReturnValue(v);
+        } catch (RuntimeException | LinkageError e) {
+            dev.buildingmod.macro.SafeTick.mixinFailed("playback camera view", e);
+        }
     }
 }

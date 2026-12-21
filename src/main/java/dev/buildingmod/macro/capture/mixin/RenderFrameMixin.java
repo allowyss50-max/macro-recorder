@@ -16,7 +16,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class RenderFrameMixin {
     @Inject(method = "handleAccumulatedMovement", at = @At("TAIL"))
     private void macrorecorder$afterMouseMove(CallbackInfo ci) {
-        Minecraft mc = Minecraft.getInstance();
-        RenderFrame.fire(mc, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            RenderFrame.fire(mc, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        } catch (RuntimeException | LinkageError e) {
+            dev.buildingmod.macro.SafeTick.mixinFailed("render frame capture", e);
+        }
     }
 }

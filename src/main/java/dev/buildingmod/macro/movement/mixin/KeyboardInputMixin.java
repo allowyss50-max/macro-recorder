@@ -15,11 +15,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class KeyboardInputMixin {
     @Inject(method = "tick", at = @At("TAIL"))
     private void macrorecorder$driftCorrection(CallbackInfo ci) {
-        LocalPlayer p = Minecraft.getInstance().player;
-        if (p == null || p.input != (Object) this) return;
-        ClientInputAccessor acc = (ClientInputAccessor) this;
-        Vec2 v = acc.macrorecorder$getMoveVector();
-        double[] out = MovementReplay.INSTANCE.correctInput(p, v.x, v.y);
-        if (out != null) acc.macrorecorder$setMoveVector(new Vec2((float) out[0], (float) out[1]));
+        try {
+            LocalPlayer p = Minecraft.getInstance().player;
+            if (p == null || p.input != (Object) this) return;
+            ClientInputAccessor acc = (ClientInputAccessor) this;
+            Vec2 v = acc.macrorecorder$getMoveVector();
+            double[] out = MovementReplay.INSTANCE.correctInput(p, v.x, v.y);
+            if (out != null) acc.macrorecorder$setMoveVector(new Vec2((float) out[0], (float) out[1]));
+        } catch (RuntimeException | LinkageError e) {
+            dev.buildingmod.macro.SafeTick.mixinFailed("movement drift correction", e);
+        }
     }
 }
