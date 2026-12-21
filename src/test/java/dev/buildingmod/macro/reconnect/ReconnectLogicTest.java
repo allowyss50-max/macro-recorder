@@ -37,6 +37,29 @@ class ReconnectLogicTest {
     }
 
     @Test
+    void accountProblemsAreNotRetried() {
+        // Two game windows on one account kick each other: never loop on that.
+        assertEquals(ReconnectLogic.AccountProblem.SAME_ACCOUNT_TWICE,
+                ReconnectLogic.accountProblem("You logged in from another location"));
+        assertEquals(ReconnectLogic.AccountProblem.SAME_ACCOUNT_TWICE,
+                ReconnectLogic.accountProblem("Hai effettuato l'accesso da un'altra posizione multiplayer.disconnect.duplicate_login"),
+                "translation key works in any language");
+        assertEquals(ReconnectLogic.AccountProblem.NOT_VERIFIED,
+                ReconnectLogic.accountProblem("Failed to verify username!"));
+        assertEquals(ReconnectLogic.AccountProblem.NOT_VERIFIED,
+                ReconnectLogic.accountProblem("Failed to log in: Invalid session (Try restarting your game and the launcher)"));
+        assertEquals(ReconnectLogic.AccountProblem.NAME_TAKEN,
+                ReconnectLogic.accountProblem("multiplayer.disconnect.name_taken"));
+        assertEquals(ReconnectLogic.AccountProblem.WRONG_VERSION,
+                ReconnectLogic.accountProblem("Outdated client! Please use 26.3"));
+        assertNull(ReconnectLogic.accountProblem("Timed out"));
+        assertNull(ReconnectLogic.accountProblem(null));
+        assertFalse(ReconnectLogic.shouldReconnect("You logged in from another location", 20f));
+        assertFalse(ReconnectLogic.shouldReconnect("Failed to verify username!", 20f));
+        assertTrue(ReconnectLogic.shouldReconnect("Connection reset", 20f));
+    }
+
+    @Test
     void patternsAreCaseInsensitiveRegexWithPlainFallback() {
         assertTrue(ReconnectLogic.matches("lobby|hub", "Welcome to the HUB"));
         assertTrue(ReconnectLogic.matches("^lobby-\\d+$", "Lobby-3"));
