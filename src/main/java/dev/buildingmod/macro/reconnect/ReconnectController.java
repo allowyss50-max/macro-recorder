@@ -3,8 +3,10 @@ package dev.buildingmod.macro.reconnect;
 import dev.buildingmod.macro.api.Services;
 import dev.buildingmod.macro.api.Settings;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -14,6 +16,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import org.slf4j.Logger;
@@ -99,6 +102,11 @@ final class ReconnectController {
         String reason = reasonOf(screen);
         boolean wanted = Settings.autoReconnect && lastServer != null
                 && ReconnectLogic.shouldReconnect(reason, lastHealth);
+        ReconnectLogic.AccountProblem problem = ReconnectLogic.accountProblem(reason);
+        if (problem != null) {
+            LOG.warn("Kicked for an account problem ({}): {}", problem, problem.hint);
+            addHint(mc, screen, problem);
+        }
         if (!wanted) {
             LOG.info("Not reconnecting (auto={}, server={}, reason='{}')", Settings.autoReconnect,
                     lastServer == null ? "-" : lastServer.ip, reason);
@@ -274,11 +282,11 @@ final class ReconnectController {
                 try {
                     f.setAccessible(true);
                     Object v = f.get(screen);
-                    if (v instanceof Component comp) sb.append(comp.getString()).append(' ');
+                    if (v instanceof Component comp) appendReason(sb, comp);
                     else if (v instanceof Record r) { // e.g. DisconnectionDetails(reason, ...)
                         for (var rc : r.getClass().getRecordComponents()) {
                             Object x = rc.getAccessor().invoke(r);
-                            if (x instanceof Component comp) sb.append(comp.getString()).append(' ');
+                            if (x instanceof Component comp) appendReason(sb, comp);
                         }
                     }
                 } catch (ReflectiveOperationException | RuntimeException ignored) {
@@ -287,6 +295,30 @@ final class ReconnectController {
             }
         }
         return sb.toString().trim();
+    }
+
+    /** The text plus its translation keys, so reason checks work whatever language the game uses. */
+    private static void appendReason(StringBuilder sb, Component comp) {
+        sb.append(comp.getString()).append(' ');
+        appendKeys(sb, comp, 0);
+    }
+
+    private static void appendKeys(StringBuilder sb, Component comp, int depth) {
+        if (comp == null || depth > 8) return;
+        if (comp.getContents() instanceof TranslatableContents t) {
+            sb.append('[').append(t.getKey()).append("] ");
+            for (Object arg : t.getArgs()) {
+                if (arg instanceof Component c) appendKeys(sb, c, depth + 1);
+            }
+        }
+        for (Component sibling : comp.getSiblings()) appendKeys(sb, sibling, depth + 1);
+    }
+
+    /** Explains an account kick on the disconnected screen (reconnecting would only loop). */
+    private static void addHint(Minecraft mc, Screen screen, ReconnectLogic.AccountProblem problem) {
+        Component text = Component.literal("[Macro Recorder] " + problem.hint).withStyle(ChatFormatting.YELLOW);
+        StringWidget w = new StringWidget(0, screen.height - 30, screen.width, 20, text, mc.font);
+        Screens.getWidgets(screen).add(w);
     }
 
     /**

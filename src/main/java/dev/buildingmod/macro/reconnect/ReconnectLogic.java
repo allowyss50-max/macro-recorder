@@ -44,8 +44,54 @@ public final class ReconnectLogic {
         if (lastHealth > 0f && lastHealth < 2f) return false;
         String r = reason == null ? "" : reason;
         if (r.contains(OWN_LOW_HEALTH_MARK)) return false;
+        if (accountProblem(r) != null) return false;
         String low = r.toLowerCase(Locale.ROOT);
         return !(low.contains("banned") || low.contains("not whitelisted") || low.contains("whitelist"));
+    }
+
+    /** Why a disconnect came from the account (not the connection), so reconnecting can't help. */
+    public enum AccountProblem {
+        /** The same account joined from another game window: two windows kick each other forever. */
+        SAME_ACCOUNT_TWICE("Another game window joined with this same account. Give each launcher instance its own account."),
+        /** Offline account or expired login on a server that checks accounts (online-mode). */
+        NOT_VERIFIED("The server could not check this account. Sign in again in the launcher, or use a Microsoft account."),
+        /** Another player with this name is already on the server. */
+        NAME_TAKEN("A player with this name is already online. Use a different account for each window."),
+        /** Client and server run different Minecraft versions. */
+        WRONG_VERSION("Client and server run different Minecraft versions.");
+
+        public final String hint;
+
+        AccountProblem(String hint) {
+            this.hint = hint;
+        }
+    }
+
+    /**
+     * Matches the vanilla translation keys (the reason text also carries them, so it works in any
+     * language) and the English texts that servers and proxies send as plain strings.
+     */
+    public static AccountProblem accountProblem(String reason) {
+        if (reason == null || reason.isBlank()) return null;
+        String low = reason.toLowerCase(Locale.ROOT);
+        if (low.contains("multiplayer.disconnect.duplicate_login") || low.contains("from another location")
+                || low.contains("logged in from another") || low.contains("already connected to this proxy")) {
+            return AccountProblem.SAME_ACCOUNT_TWICE;
+        }
+        if (low.contains("multiplayer.disconnect.name_taken") || low.contains("name is already taken")
+                || low.contains("already online") || low.contains("already logged in")) {
+            return AccountProblem.NAME_TAKEN;
+        }
+        if (low.contains("multiplayer.disconnect.unverified_username") || low.contains("failed to verify username")
+                || low.contains("loginfailedinfo.invalidsession") || low.contains("invalid session")
+                || low.contains("not authenticated with minecraft.net")) {
+            return AccountProblem.NOT_VERIFIED;
+        }
+        if (low.contains("multiplayer.disconnect.outdated_client") || low.contains("multiplayer.disconnect.incompatible")
+                || low.contains("outdated client") || low.contains("incompatible client")) {
+            return AccountProblem.WRONG_VERSION;
+        }
+        return null;
     }
 
     /** Case-insensitive regex find; an invalid regex falls back to "contains". Empty pattern never matches. */
