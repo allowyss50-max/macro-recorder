@@ -12,6 +12,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class PlayerTabOverlayMixin {
     @Inject(method = "setHeader", at = @At("HEAD"), require = 0)
     private void macrorecorder$onSetHeader(Component header, CallbackInfo ci) {
-        dev.buildingmod.macro.reconnect.ReconnectInit.onTabHeader(header);
+        try {
+            dev.buildingmod.macro.reconnect.ReconnectInit.onTabHeader(header);
+        } catch (RuntimeException | LinkageError e) {
+            dev.buildingmod.macro.SafeTick.mixinFailed("tab list header", e);
+        }
     }
 }

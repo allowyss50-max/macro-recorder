@@ -24,17 +24,21 @@ public abstract class GuiClickMixin {
     @Inject(method = "handleContainerInput", at = @At("HEAD"))
     private void macrorecorder$onClick(int containerId, int slotId, int button, ContainerInput input, Player player,
                                        CallbackInfo ci) {
-        EventRecorder rec = EventRecorder.get();
-        if (rec == null) return;
-        String item = "";
-        AbstractContainerMenu menu = player.containerMenu;
-        if (menu != null && slotId >= 0 && slotId < menu.slots.size()) {
-            ItemStack stack = menu.getSlot(slotId).getItem();
-            if (!stack.isEmpty()) item = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        try {
+            EventRecorder rec = EventRecorder.get();
+            if (rec == null) return;
+            String item = "";
+            AbstractContainerMenu menu = player.containerMenu;
+            if (menu != null && slotId >= 0 && slotId < menu.slots.size()) {
+                ItemStack stack = menu.getSlot(slotId).getItem();
+                if (!stack.isEmpty()) item = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            }
+            Screen screen = Minecraft.getInstance().gui.screen();
+            String title = screen == null ? "" : screen.getTitle().getString();
+            rec.onGuiClick(slotId, button, inputName(input), title, item);
+        } catch (RuntimeException | LinkageError e) {
+            dev.buildingmod.macro.SafeTick.mixinFailed("menu click capture", e);
         }
-        Screen screen = Minecraft.getInstance().gui.screen();
-        String title = screen == null ? "" : screen.getTitle().getString();
-        rec.onGuiClick(slotId, button, inputName(input), title, item);
     }
 
     private static String inputName(Object input) {

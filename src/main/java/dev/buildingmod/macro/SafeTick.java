@@ -40,6 +40,20 @@ public final class SafeTick {
         }
     }
 
+    /**
+     * A mixin hook threw: log it (stack trace the first time, then one line every 1000) and let vanilla
+     * carry on as if the hook were not there. Never stops a run: these hooks run every frame or key press,
+     * and a broken helper must not cost the player the game or the build.
+     */
+    public static void mixinFailed(String site, Throwable e) {
+        int n = FAILURES.merge("mixin:" + site, 1, Integer::sum);
+        if (n == 1) {
+            LOG.error("Macro Recorder: error in {} (ignored, the game keeps running)", site, e);
+        } else if (n % 1000 == 0) {
+            LOG.error("Macro Recorder: {} errors so far in {}, latest: {}", n, site, e.toString());
+        }
+    }
+
     /** How often a module's tick failed (for tests and the log). */
     public static int failures(String module) {
         return FAILURES.getOrDefault(module, 0);

@@ -65,6 +65,14 @@ public final class CameraDriver {
         cachedPartial = Float.NaN;
     }
 
+    /**
+     * The real angles were turned a little during a replay tick (a click corrected onto the recorded
+     * block). The view keeps showing the recorded camera instead of snapping to the nudge.
+     */
+    public static void acceptNudge(LocalPlayer p) {
+        STATE.acceptNudge(p.getYRot(), p.getXRot());
+    }
+
     /** Stop overriding the view (stop, pause, wait tick). */
     public static void clear() {
         STATE.off();

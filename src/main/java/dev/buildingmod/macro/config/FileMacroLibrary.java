@@ -22,9 +22,16 @@ import java.util.stream.Stream;
 public final class FileMacroLibrary implements MacroLibrary {
     private static final String EXT = ".json";
     private final Path dir;
+    /** Where recordings keep their world events ({@code <name>.events}); null = shares go without them. */
+    private final Path eventsDir;
 
     public FileMacroLibrary(Path dir) {
+        this(dir, null);
+    }
+
+    public FileMacroLibrary(Path dir, Path eventsDir) {
         this.dir = dir;
+        this.eventsDir = eventsDir;
     }
 
     public Path dir() {
@@ -81,7 +88,7 @@ public final class FileMacroLibrary implements MacroLibrary {
     public void exportTo(String name, Path file) throws IOException {
         MacroProgram p = load(name).orElseThrow(() -> new IOException("No program named " + name));
         if (file.getFileName().toString().toLowerCase().endsWith(ShareFile.EXT)) {
-            AtomicFiles.write(file, ShareFile.write(info(p, ""), ProgramCodec.encode(p)));
+            AtomicFiles.write(file, ShareFile.write(info(p, ""), ProgramCodec.encode(p), eventsText(p)));
         } else {
             AtomicFiles.write(file, ProgramCodec.encode(p));
         }
@@ -94,8 +101,24 @@ public final class FileMacroLibrary implements MacroLibrary {
     public Path share(String name, String author, Path dir) throws IOException {
         MacroProgram p = load(name).orElseThrow(() -> new IOException("No recording named " + name));
         Path out = dir.resolve(ShareFile.fileName(p.name()));
-        AtomicFiles.write(out, ShareFile.write(info(p, author), ProgramCodec.encode(p)));
+        AtomicFiles.write(out, ShareFile.write(info(p, author), ProgramCodec.encode(p), eventsText(p)));
         return out;
+    }
+
+    /** The recording's .events file as text, or null (no raw recording, no events dir, no file). */
+    String eventsText(MacroProgram p) {
+        if (eventsDir == null || p.raw() == null) return null;
+        Path f = dev.buildingmod.macro.capture.EventLog.fileIn(eventsDir, p.raw().name());
+        try {
+            return Files.isRegularFile(f) ? Files.readString(f, StandardCharsets.UTF_8) : null;
+        } catch (IOException e) {
+            return null; // share without them: playback still works, only less exact
+        }
+    }
+
+    /** True if the program's recording has its world events on this computer (see {@link #eventsText}). */
+    public boolean hasEvents(MacroProgram p) {
+        return eventsText(p) != null;
     }
 
     /** Header of a .mcmacro / old .json file for the Import screen (name, author, size), without saving it. */
@@ -126,8 +149,10 @@ public final class FileMacroLibrary implements MacroLibrary {
     @Override
     public MacroProgram importFrom(Path file) throws IOException {
         MacroProgram p;
+        ShareFile.Contents c;
         try {
-            p = ProgramCodec.decode(ShareFile.read(Files.readAllBytes(file)).programJson());
+            c = ShareFile.read(Files.readAllBytes(file));
+            p = ProgramCodec.decode(c.programJson());
         } catch (IOException e) {
             throw new IOException(file.getFileName() + ": " + e.getMessage(), e);
         } catch (RuntimeException e) {
@@ -135,17 +160,31 @@ public final class FileMacroLibrary implements MacroLibrary {
         }
         String name = freeName(p.name());
         if (!name.equals(p.name())) p = ProgramCodec.renamed(p, name);
+        // The world events go next to the recordings under the (maybe new) name, so the imported copy
+        // aims and refills like the original. Without them it still plays, just less exactly.
+        if (eventsDir != null && p.raw() != null) {
+            Path ev = dev.buildingmod.macro.capture.EventLog.fileIn(eventsDir, p.raw().name());
+            if (c.eventsText() != null) AtomicFiles.write(ev, c.eventsText().getBytes(StandardCharsets.UTF_8));
+        }
         save(p);
         return p;
     }
 
-    /** name, or "name (2)", "name (3)"… whichever has no file yet. */
+    /**
+     * name, or "name (2)", "name (3)"… whichever has no file yet: no library file and no events of a
+     * recording of that name, so an import never mixes with another recording's events.
+     */
     public String freeName(String name) {
         String base = name == null || name.isBlank() ? "unnamed" : name.trim();
-        if (!Files.exists(file(base))) return base;
+        if (!taken(base)) return base;
         for (int i = 2; ; i++) {
             String n = base + " (" + i + ")";
-            if (!Files.exists(file(n))) return n;
+            if (!taken(n)) return n;
         }
+    }
+
+    private boolean taken(String name) {
+        if (Files.exists(file(name))) return true;
+        return eventsDir != null && Files.exists(dev.buildingmod.macro.capture.EventLog.fileIn(eventsDir, name));
     }
 }

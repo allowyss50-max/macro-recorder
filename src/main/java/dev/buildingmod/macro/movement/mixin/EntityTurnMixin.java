@@ -13,6 +13,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class EntityTurnMixin {
     @Inject(method = "turn", at = @At("HEAD"), cancellable = true)
     private void macrorecorder$replayLook(double yRot, double xRot, CallbackInfo ci) {
-        if ((Object) this instanceof LocalPlayer && RealInputBlock.blocksMouseLook()) ci.cancel();
+        try {
+            if ((Object) this instanceof LocalPlayer && RealInputBlock.blocksMouseLook()) ci.cancel();
+        } catch (RuntimeException | LinkageError e) {
+            dev.buildingmod.macro.SafeTick.mixinFailed("mouse look block", e);
+        }
     }
 }
